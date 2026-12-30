@@ -5,6 +5,11 @@ All notable changes to dazzle-filekit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `cap_component_bytes` shortens a filename to a UTF-8 byte budget without splitting a character (#17).
+
 ## [0.5.4] - 2026-11-23
 
 ### Fixed

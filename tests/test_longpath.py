@@ -20,6 +20,26 @@ WINDOWS = os.name == "nt"
 win_only = pytest.mark.skipif(not WINDOWS, reason="junctions are Windows-only")
 
 
+@pytest.mark.parametrize("value, budget, expected", [
+    ("report.csv", 6, "report"),
+    ("a漢字", 6, "a漢"),
+    ("𠮷log", 3, ""),
+    ("𠮷log", 4, "𠮷"),
+    ("name", 0, ""),
+    ("name", -1, ""),
+])
+def test_cap_component_bytes(value, budget, expected):
+    assert lp.cap_component_bytes(value, budget) == expected
+
+
+def test_cap_component_bytes_defaults_to_name_max():
+    from dazzle_filekit import cap_component_bytes
+
+    name = "字" * 85
+    assert cap_component_bytes(name) is name
+    assert cap_component_bytes(name + "a") == name
+
+
 # --------------------------------------------------------------------------
 # needs_shim -- the trigger
 # --------------------------------------------------------------------------

@@ -4,7 +4,7 @@ Full function reference for `dazzle_filekit`. For a quick-start walkthrough,
 see the [README](https://github.com/DazzleLib/dazzle-filekit/blob/main/README.md). For the locked public API surface that
 external tools depend on, see [api-stability.md](api-stability.md).
 
-**Documents v0.5.3** — last reviewed 2026-11-19.
+**Documents v0.5.4 + unreleased changes** — last reviewed 2026-12-29.
 
 ## Table of Contents
 
@@ -559,7 +559,7 @@ working directory**, at 119 hits, outranking the actual repository.
 The remedy for the condition `is_valid_path` above merely *detects*: a path
 over `MAX_PATH` without a `\\?\` prefix. Windows-only in effect — `PATH_MAX` is
 4096 on Linux and 1024 on macOS/BSD, so `needs_shim` returns `False` there and
-every entry point degrades to a no-op.
+the shim functions leave paths unchanged.
 
 **Why not just use `\\?\`.** The extended-length prefix lifts the limit at the
 Win32 API layer, which is enough for a well-behaved caller. It does not help an
@@ -606,6 +606,23 @@ subprocess.run([reader, str(p)])     # a MAX_PATH-bound reader can open it
 A component longer than `NAME_MAX` is reported in `plan.reason` rather than
 faked: no link shortens a single path component, because the offending name
 must still appear in the shimmed path.
+
+### Limiting a filename in UTF-8 bytes
+
+`cap_component_bytes(value, max_bytes=NAME_MAX)` returns the longest prefix
+that fits without splitting a character. It works on all platforms. Linux
+filesystems such as ext4 limit a filename to 255 bytes. NTFS counts UTF-16
+code units, so this helper measures a different quantity on Windows.
+
+Reserve space for the extension before shortening the stem.
+
+```python
+from dazzle_filekit import NAME_MAX, cap_component_bytes
+
+suffix = ".txt"
+stem = cap_component_bytes("字" * 100, NAME_MAX - len(suffix.encode("utf-8")))
+assert len((stem + suffix).encode("utf-8")) <= NAME_MAX
+```
 
 ### Choosing where shims live
 
@@ -668,7 +685,7 @@ because every naive test misidentifies a junction: `os.path.islink()` is
 - `DEFAULT_THRESHOLD` (240) — the default trigger, deliberately below
   `USABLE_PATH`: some handlers append to the path they are given, so a path
   that merely *fits* can still overflow once the consumer touches it.
-- `NAME_MAX` (255) — the longest single filename, on **every** platform.
+- `NAME_MAX` (255) — the default byte budget for a single filename.
 - `SHIM_DIR_NAME` (`.dzs`) — the directory name used for shim roots. Short by
   design; every character here is one taken from a filename.
 

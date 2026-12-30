@@ -20,13 +20,9 @@ bytes, shorter name, no cooperation required from the consumer.
 
 Scope
 -----
-Windows-only in effect. ``PATH_MAX`` is 4096 on Linux and 1024 on macOS/BSD, so
-the condition this module treats does not arise there; :func:`needs_shim`
-returns ``False`` on POSIX and every other entry point degrades to a no-op.
-Note that ``NAME_MAX`` is 255 on *every* platform -- a single path *component*
-longer than that cannot be rescued by any amount of linking, because the
-offending name must itself appear in the shimmed path. :func:`plan_shim`
-reports that case rather than pretending to solve it.
+Shims are Windows-only. On POSIX, :func:`needs_shim` returns ``False``.
+A junction cannot shorten an individual filename. When generating a new
+name, :func:`cap_component_bytes` can limit its UTF-8 size on any platform.
 
 Safety
 ------
@@ -65,7 +61,7 @@ USABLE_PATH = 259
 #: path that merely *fits* can still overflow once the consumer touches it.
 DEFAULT_THRESHOLD = 240
 
-#: Longest single filename permitted by NTFS and by POSIX ``NAME_MAX`` alike.
+#: Common filename limit in bytes on ext4 and in UTF-16 code units on NTFS.
 NAME_MAX = 255
 
 #: Directory name used for shim roots. Short by design -- every character here
@@ -76,6 +72,20 @@ SHIM_DIR_NAME = ".dzs"
 _ID_LEN = 4
 
 _EXTENDED_PREFIXES = ("\\\\?\\", "\\\\.\\")
+
+
+def cap_component_bytes(value: str, max_bytes: int = NAME_MAX) -> str:
+    """Return the longest prefix of ``value`` that fits in ``max_bytes`` of UTF-8.
+
+    A non-positive budget gives an empty string. The limit applies to the
+    whole component, including any extension.
+    """
+    if max_bytes <= 0:
+        return ""
+    encoded = value.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return value
+    return encoded[:max_bytes].decode("utf-8", errors="ignore")
 
 
 def _is_windows() -> bool:
